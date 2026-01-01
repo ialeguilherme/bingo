@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bingo do Lucca (1-90)</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #e74c3c;
+            --gold: #f1c40f;
+            --bg: #ecf0f1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            color: var(--primary);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 2.5rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* Layout Principal Wrapper */
+        .main-layout {
+            display: flex;
+            flex-direction: column; /* Padrão para celular: um embaixo do outro */
+            gap: 30px;
+            width: 100%;
+            max-width: 500px; /* Largura máxima inicial para mobile */
+            align-items: center;
+        }
+
+        /* Seção da Esquerda (Globo e Controles) */
+        .game-section-left {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            padding: 20px;
+            border-radius: 20px;
+            /* Fundo sutil para destacar a área de controle */
+            background: rgba(255,255,255,0.4);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        /* Seção da Direita (Tabuleiro) */
+        .board-section-right {
+            width: 100%;
+        }
+
+        /* --- O Globo e a Bola (Mesmo CSS anterior) --- */
+        .cage-container {
+            position: relative;
+            width: 160px;
+            height: 160px;
+            perspective: 1000px;
+            margin-bottom: 10px;
+        }
+
+        .cage {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 5px solid var(--primary);
+            position: absolute;
+            box-sizing: border-box;
+            background: rgba(255,255,255,0.1);
+            transform-style: preserve-3d;
+        }
+        .cage::before, .cage::after {
+            content: ''; position: absolute; border: 5px solid var(--primary);
+            border-radius: 50%; top: 0; left: 0; right: 0; bottom: 0;
+        }
+        .cage::before { transform: rotateY(60deg); }
+        .cage::after { transform: rotateY(-60deg); }
+
+        @keyframes spinCage {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .cage.spinning { animation: spinCage 0.2s linear infinite; }
+
+        .main-ball {
+            width: 110px;
+            height: 110px;
+            background: radial-gradient(circle at 30% 30%, #fff, var(--accent));
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 3.5rem; font-weight: bold; color: white;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            position: absolute; top: 25px; left: 25px;
+            transform: scale(0);
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 10; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            border: 3px solid white;
+        }
+        .main-ball.show { transform: scale(1); }
+
+        /* --- Controles --- */
+        .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; width: 100%; }
+        button {
+            padding: 12px 24px; font-size: 1.1rem; cursor: pointer; border: none;
+            border-radius: 50px; transition: all 0.1s; font-weight: bold; flex: 1; min-width: 120px;
+        }
+        #drawBtn { background-color: var(--primary); color: white; box-shadow: 0 4px 0 #1a252f; }
+        #drawBtn:active { transform: translateY(4px); box-shadow: none; }
+        #drawBtn:disabled { background-color: #95a5a6; cursor: not-allowed; box-shadow: none; transform: translateY(4px); }
+        #resetBtn { background-color: #bdc3c7; color: var(--primary); }
+        #resetBtn:hover { background-color: #95a5a6; color: white; }
+        
+        .history { font-size: 0.95rem; color: var(--primary); font-weight: 600; min-height: 1.2em; }
+
+        /* --- O Tabuleiro --- */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr); /* Padrão 10 colunas */
+            gap: 8px;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+
+        .number-slot {
+            aspect-ratio: 1;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 12px; /* Quadrado arredondado fica mais moderno que círculo no grid */
+            background-color: #f0f3f4;
+            color: #bdc3c7;
+            font-weight: bold; font-size: 1rem;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+
+        .number-slot.active {
+            background: var(--gold);
+            color: var(--primary);
+            box-shadow: 0 4px 8px rgba(241, 196, 15, 0.4);
+            transform: scale(1.05);
+            border-color: #d35400;
+            font-size: 1.2rem;
+        }
+
+        /* =========================================
+           MEDIA QUERY PARA MODO PAISAGEM/DESKTOP
+           (A mágica acontece aqui)
+        ========================================= */
+        @media (min-width: 900px) {
+            body {
+                 /* Centraliza verticalmente em telas grandes */
+                 justify-content: center;
+            }
+
+            h1 {
+                font-size: 3.5rem; /* Título maior */
+                margin-bottom: 40px;
+            }
+
+            .main-layout {
+                flex-direction: row; /* Muda para lado a lado */
+                align-items: flex-start; /* Alinha ao topo */
+                max-width: 1200px; /* Permite ficar mais largo */
+                gap: 40px;
+            }
+
+            .game-section-left {
+                flex: 0 0 320px; /* Largura fixa para os controles */
+                /* "Sticky" faz o painel de controle acompanhar a rolagem se a tela for baixa */
+                position: sticky;
+                top: 20px;
+                padding: 30px;
+            }
+
+            .board-section-right {
+                flex: 1; /* O tabuleiro ocupa o resto do espaço */
+            }
+
+            .board {
+                gap: 12px; /* Mais espaço entre os números */
+                padding: 30px;
+            }
+
+            .number-slot {
+                font-size: 1.2rem; /* Números maiores */
+                border-radius: 16px;
+            }
+             .number-slot.active {
+                font-size: 1.4rem;
+             }
+        }
+
+        /* Ajuste fino para celulares muito pequenos */
+        @media (max-width: 400px) {
+            .board { grid-template-columns: repeat(5, 1fr); gap: 5px; padding: 10px;}
+            .number-slot { font-size: 0.9rem; border-radius: 8px; }
+            h1 { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Bingo do Lucca</h1>
+
+    <div class="main-layout">
+        <div class="game-section-left">
+            <div class="cage-container">
+                <div class="cage" id="cage"></div>
+                <div class="main-ball" id="mainBall"></div>
+            </div>
+            
+            <div class="history" id="statusText">Pronto para começar...</div>
+
+            <div class="controls">
+                <button id="drawBtn" onclick="startDraw()">SORTEAR</button>
+                <button id="resetBtn" onclick="resetGame()">Reiniciar</button>
+            </div>
+        </div>
+
+        <div class="board-section-right">
+            <div class="board" id="board">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // --- O Javascript permanece o mesmo ---
+        const totalNumbers = 90;
+        let availableNumbers = [];
+        let drawnNumbers = [];
+        let isAnimating = false;
+
+        const boardEl = document.getElementById('board');
+        const mainBallEl = document.getElementById('mainBall');
+        const cageEl = document.getElementById('cage');
+        const drawBtn = document.getElementById('drawBtn');
+        const statusText = document.getElementById('statusText');
+
+        function initGame() {
+            availableNumbers = [];
+            drawnNumbers = [];
+            boardEl.innerHTML = '';
+            
+            for (let i = 1; i <= totalNumbers; i++) {
+                availableNumbers.push(i);
+                const slot = document.createElement('div');
+                slot.className = 'number-slot';
+                slot.id = `slot-${i}`;
+                slot.textContent = i;
+                boardEl.appendChild(slot);
+            }
+            
+            mainBallEl.classList.remove('show');
+            mainBallEl.textContent = '';
+            statusText.textContent = "Bingo do Lucca pronto!";
+            drawBtn.disabled = false;
+            drawBtn.textContent = "SORTEAR";
+        }
+
+        function startDraw() {
+            if (availableNumbers.length === 0 || isAnimating) return;
+            isAnimating = true;
+            drawBtn.disabled = true;
+            statusText.textContent = "Girando o globo...";
+            mainBallEl.classList.remove('show');
+
+            setTimeout(() => { cageEl.classList.add('spinning'); }, 50);
+
+            // Tempo do giro (1.2 segundos)
+            setTimeout(() => { performDraw(); }, 1200);
+        }
+
+        function performDraw() {
+            cageEl.classList.remove('spinning');
+            const randomIndex = Math.floor(Math.random() * availableNumbers.length);
+            const drawnNumber = availableNumbers[randomIndex];
+
+            availableNumbers.splice(randomIndex, 1);
+            drawnNumbers.push(drawnNumber);
+
+            mainBallEl.textContent = drawnNumber;
+            mainBallEl.classList.add('show');
+            document.getElementById(`slot-${drawnNumber}`).classList.add('active');
+
+            statusText.textContent = `Número ${drawnNumber}! (${availableNumbers.length} restantes)`;
+            isAnimating = false;
+
+            if (availableNumbers.length === 0) {
+                drawBtn.textContent = "FIM!";
+                drawBtn.disabled = true;
+                statusText.textContent = "Bingo finalizado! Todos os números sorteados.";
+            } else {
+                drawBtn.disabled = false;
+            }
+        }
+
+        function resetGame() {
+            if (confirm("Reiniciar o Bingo do Lucca? O histórico será apagado.")) {
+                initGame();
+            }
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
